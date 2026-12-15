@@ -70,26 +70,18 @@ nonnegative_fit <- function(x, y) {
   best
 }
 
-proxy <- merge(
-  read.csv(file.path(data_dir, "proxy_components.csv")),
-  read.csv(file.path(data_dir, "hcsi.csv")), by = "Year", all.x = TRUE
-)
-proxy$supply <- -0.291 * proxy$PCP_z
-proxy$tmax <- 0.419 * proxy$Temp_MXDproxy_z
-proxy$vpd_jfmam <- 0.179 * proxy$Lake_VPD_thickness_z
-proxy$vpd_5yr <- 0.111 * proxy$Speleothem_VPD_z
-proxy$demand <- proxy$tmax + proxy$vpd_jfmam + proxy$vpd_5yr
-proxy$hcsi_raw <- proxy$supply + proxy$demand
+source(file.path(root, "scripts", "hcsi.R"))
+proxy <- read_hcsi(root)
 proxy$hcsi_equal <- (-proxy$PCP_z + proxy$Temp_MXDproxy_z +
   proxy$Speleothem_VPD_z + proxy$Lake_VPD_thickness_z) / 4
 
 proxy_summary <- summarise_periods(proxy, c(
-  "supply", "tmax", "vpd_jfmam", "vpd_5yr", "demand", "hcsi_raw", "Composite_A"
-))
+  "supply", "tmax", "vpd_jfmam", "vpd_5yr", "demand", "HCSI"
+), pre=c(1900,1979))
 delta <- setNames(proxy_summary$change, proxy_summary$component)
 denominator <- abs(delta["supply"]) + abs(delta["demand"])
 proxy_summary$fraction_of_absolute_supply_demand_change <-
-  abs(proxy_summary$change) / denominator
+  ifelse(proxy_summary$component == "HCSI", NA, abs(proxy_summary$change) / denominator)
 
 instrumental <- read.csv(file.path(data_dir, "instrumental_pyrenees.csv"))
 baseline <- instrumental$Year >= 1901 & instrumental$Year <= 1979
@@ -133,15 +125,15 @@ process_weights <- nonnegative_fit(proxy_x[early, , drop = FALSE], -proxy_spei$S
 process_index <- drop(proxy_x %*% process_weights)
 
 sensitivity <- rbind(
-  data.frame(method = "published fixed weights", values = I(list(proxy$hcsi_raw)),
-             early = I(list(proxy$Year >= 1901 & proxy$Year <= 1979)), late = I(list(proxy$Year >= 1980))),
+  data.frame(method = "original fixed weights", values = I(list(proxy$HCSI)),
+             early = I(list(proxy$Year >= 1900 & proxy$Year <= 1979)), late = I(list(proxy$Year >= 1980))),
   data.frame(method = "equal weights", values = I(list(proxy$hcsi_equal)),
-             early = I(list(proxy$Year >= 1901 & proxy$Year <= 1979)), late = I(list(proxy$Year >= 1980))),
+             early = I(list(proxy$Year >= 1900 & proxy$Year <= 1979)), late = I(list(proxy$Year >= 1980))),
   data.frame(method = "pre-1980 SPEI fit", values = I(list(process_index)),
              early = I(list(early)), late = I(list(late)))
 )
 sensitivity_out <- do.call(rbind, lapply(seq_len(nrow(sensitivity)), function(i) {
-  values <- sensitivity$values[[i]]; a <- sensitivity$early[[i]]; b <- sensitivity$late[[i]]
+  values <- as.numeric(scale(sensitivity$values[[i]])); a <- sensitivity$early[[i]]; b <- sensitivity$late[[i]]
   years <- if (i < 3) proxy$Year else proxy_spei$Year
   data.frame(method = sensitivity$method[i], mean_pre = mean(values[a], na.rm = TRUE),
              mean_post = mean(values[b], na.rm = TRUE),
@@ -156,8 +148,8 @@ write.csv(instrumental_summary, file.path(results_dir, "instrumental_decompositi
 write.csv(sensitivity_out, file.path(results_dir, "sensitivity_summary.csv"), row.names = FALSE)
 
 uncertainty <- list(
-  proxy_change_1901_1979_to_1980_2022 = block_change(
-    proxy, c("supply", "demand", "hcsi_raw"), c(1901, 1979), c(1980, 2022)
+  proxy_change_1900_1979_to_1980_2022 = block_change(
+    proxy, c("supply", "demand", "HCSI"), c(1900, 1979), c(1980, 2022)
   ),
   instrumental_change_1901_1979_to_1980_2022 = block_change(
     instrumental, c("supply", "demand", "stress_equal"), c(1901, 1979), c(1980, 2022)

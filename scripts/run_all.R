@@ -9,7 +9,8 @@ for (script in c(
   "02_extreme_events.R",
   "03_cmip6_baseline.R",
   "04_make_figures.R",
-  "06_paired_attribution.R"
+  "06_paired_attribution.R",
+  "07_historical_comparison.R"
 )) {
   message("Running ", script)
   status <- system2("Rscript", file.path(scripts, script))

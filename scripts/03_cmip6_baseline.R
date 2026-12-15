@@ -11,16 +11,18 @@ first_crossing <- function(x, threshold, sustained = 1L) {
   NA_integer_
 }
 
-hcsi <- read.csv(file.path(root, "data", "input", "hcsi.csv"))
-baseline <- hcsi$Composite_A[hcsi$Year >= 1850 & hcsi$Year <= 2000]
-hcsi$hcsi_common_baseline <- (hcsi$Composite_A - mean(baseline)) / sd(baseline)
+source(file.path(root, "scripts", "hcsi.R"))
+hcsi <- read_hcsi(root)[,c("Year","HCSI")]
+baseline <- hcsi$HCSI[hcsi$Year >= 1850 & hcsi$Year <= 2000]
+hcsi$hcsi_common_baseline <- (hcsi$HCSI - mean(baseline)) / sd(baseline)
 benchmark <- mean(hcsi$hcsi_common_baseline[hcsi$Year >= 2000 & hcsi$Year <= 2022])
 
 trajectories <- read.csv(file.path(root, "data", "processed", "cmip6_trajectories.csv"))
 regions <- unique(trajectories$region)
 summary <- do.call(rbind, lapply(regions, function(region) {
-  x <- trajectories[trajectories$region == region, ]; x <- x[order(x$year), ]
+  x <- trajectories[trajectories$region == region & trajectories$year >= 2015 & is.finite(trajectories$analogue_sd), ]; x <- x[order(x$year), ]
   data.frame(region = region, modern_hcsi_benchmark_sd = benchmark,
+             first_full_record_scale = first_crossing(x, mean(tail(hcsi$HCSI,23))),
              first_crossing = first_crossing(x, benchmark),
              sustained_5yr_crossing = first_crossing(x, benchmark, 5L))
 }))

@@ -105,7 +105,7 @@ fit_oof_models <- function(dat, folds, buffer_years = CV_BUFFER) {
   list(models = models, prediction = prediction)
 }
 
-build_counterfactual_base <- function(dat, folds, models, eval_rows, pre_rows) {
+build_counterfactual_base <- function(dat, folds, models, eval_rows, pre_rows, replace_ghg=TRUE, replace_aerosols=TRUE) {
   n_eval <- length(eval_rows)
   pre_index <- matrix(NA_integer_, nrow = n_eval, ncol = N_MEMBERS)
   for (member in seq_len(N_MEMBERS)) {
@@ -120,8 +120,8 @@ build_counterfactual_base <- function(dat, folds, models, eval_rows, pre_rows) {
     if (!length(slots)) next
     stacked <- dat[rep(eval_rows[slots], times = N_MEMBERS), ]
     replacement <- as.vector(pre_index[slots, , drop = FALSE])
-    stacked$GHG <- dat$GHG[replacement]
-    stacked$Aerosols <- dat$Aerosols[replacement]
+    if (replace_ghg) stacked$GHG <- dat$GHG[replacement]
+    if (replace_aerosols) stacked$Aerosols <- dat$Aerosols[replacement]
     counter[slots, ] <- matrix(
       predict(models[[fold]], stacked, n.trees = 100),
       nrow = length(slots),
@@ -206,11 +206,11 @@ dat <- read_inputs()$data
 stopifnot(identical(z$Year, 1602:2022), identical(dat$Year, z$Year))
 X <- as.matrix(z[, c("PCP_z", "Temp_MXDproxy_z", "Lake_VPD_thickness_z", "Speleothem_VPD_z")])
 X[, 1] <- -X[, 1]
-original <- c(.24, .38, .12, .24)
+source(file.path(root,"scripts","hcsi.R"))
+original <- abs(coefficients_hcsi)
 # Use the full calibration correlations before squaring and normalising.
 weights <- list(
   Archived = original,
-  Eq1 = c(.60, .72, .47, .37)^2,
   Equal = rep(1, 4),
   # Hexadecimal literals preserve the exact doubles used in the tree fits.
   # Raw r: 0.595403, 0.721038, 0.466799, 0.782670
@@ -242,13 +242,50 @@ analyse <- function(name) {
   errors <- residual_matrix((H - fit$prediction)[pre], length(modern), PRIMARY_RESIDUAL_BLOCK)
   rr <- rr_from_ensembles(fit$prediction[modern] + errors, cf + errors,
                           THRESHOLD, PRIMARY_RESIDUAL_BLOCK, ENSEMBLE_SEED + 1001L)
-  data.frame(case = name, TRW = -w[1], MXD = w[2], lake = w[3], cave = w[4],
+  if (name == "Archived") {
+    annual <- data.frame(Year=dat$Year[modern], HCSI=H[modern],
+                         p_factual_exceedance=rr$p_f_year, p_counterfactual_exceedance=rr$p_c_year)
+    write.csv(annual, file.path(root,"results/paired_annual.csv"), row.names=FALSE)
+  }
+  reported <- if (name == 'Archived' || startsWith(name, 'No_')) weights[[name]] else w
+  data.frame(case = name, TRW = -reported[1], MXD = reported[2], lake = reported[3], cave = reported[4],
              modern43 = mean(H[modern]),
              prior43 = max(stats::filter(H[dat$Year < EVAL_START], rep(1/43, 43)), na.rm = TRUE),
              events = sum(H[modern] >= THRESHOLD), R2 = r2(H, fit$prediction),
              rr$summary[, 1:8], row.names = NULL)
 }
+dir.create(file.path(root,'results'), showWarnings=FALSE)
 results <- do.call(rbind, lapply(names(weights), analyse))
 dir.create(file.path(root, "results"), showWarnings = FALSE)
 write.csv(results, file.path(root, "results/paired_attribution.csv"), row.names = FALSE)
 print(results[, c("case", "events", "R2", "RR", "RR_95lo", "RR_95hi")], row.names = FALSE)
+
+# Extension and forcing tests with the original coefficients.
+parts <- sweep(X, 2, original / sum(original), "*")
+parts <- scale(parts, scale=FALSE) / sd(rowSums(parts))
+extended <- outer(z$Year, c(2015,2020,2002,2013), ">")
+neutral <- rowSums(parts * !extended)
+base_features <- FEATURES
+controls <- list()
+for (test in c("neutral","truncate","early","noModes","GHGonly","aerosolOnly","noVolcano")) {
+  b <- dat
+  FEATURES <- base_features
+  if (test=="neutral") b$Composite_z_clipped <- neutral
+  if (test=="truncate") b <- subset(b,Year<=2002)
+  if (test=="noModes") FEATURES <- base_features[-(1:3)]
+  if (test=="noVolcano") FEATURES <- base_features[-7]
+  ix <- which(b$Year >= 1980 & (test!="early" | b$Year<=2002))
+  folds <- make_buffered_block_folds(nrow(b))
+  fit <- fit_oof_models(b,folds)
+  set.seed(ENSEMBLE_SEED)
+  cf <- build_counterfactual_base(b,folds,fit$models,ix,pre,
+                                   test!="aerosolOnly",test!="GHGonly")
+  set.seed(ENSEMBLE_SEED+1L)
+  err <- residual_matrix((b$Composite_z_clipped-fit$prediction)[pre],length(ix),PRIMARY_RESIDUAL_BLOCK)
+  rr <- rr_from_ensembles(fit$prediction[ix]+err,cf+err,THRESHOLD,
+                          PRIMARY_RESIDUAL_BLOCK,ENSEMBLE_SEED+1001L)
+  controls[[test]] <- data.frame(case=test,end_year=max(b$Year[ix]),n=length(ix),
+                                  events=sum(b$Composite_z_clipped[ix]>=THRESHOLD),rr$summary[,1:5])
+}
+FEATURES <- base_features
+write.csv(do.call(rbind,controls),file.path(root,"results/paired_controls.csv"),row.names=FALSE)

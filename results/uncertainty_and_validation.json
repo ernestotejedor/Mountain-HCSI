@@ -1,19 +1,19 @@
 {
-  "proxy_change_1901_1979_to_1980_2022": {
+  "proxy_change_1900_1979_to_1980_2022": {
     "supply": {
-      "lower": 0.0008,
-      "median": 0.0781,
-      "upper": 0.1511
+      "lower": -0.0041,
+      "median": 0.1056,
+      "upper": 0.2079
     },
     "demand": {
-      "lower": 0.1318,
-      "median": 0.5838,
-      "upper": 0.9492
+      "lower": 0.1552,
+      "median": 0.9225,
+      "upper": 1.5112
     },
-    "hcsi_raw": {
-      "lower": 0.2111,
-      "median": 0.6606,
-      "upper": 1.0271
+    "HCSI": {
+      "lower": 0.266,
+      "median": 1.0292,
+      "upper": 1.6098
     }
   },
   "instrumental_change_1901_1979_to_1980_2022": {
