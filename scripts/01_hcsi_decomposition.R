@@ -76,8 +76,8 @@ proxy <- merge(
 )
 proxy$supply <- -0.291 * proxy$PCP_z
 proxy$tmax <- 0.419 * proxy$Temp_MXDproxy_z
-proxy$vpd_jfmam <- 0.179 * proxy$Speleothem_VPD_z
-proxy$vpd_5yr <- 0.111 * proxy$Lake_VPD_thickness_z
+proxy$vpd_jfmam <- 0.179 * proxy$Lake_VPD_thickness_z
+proxy$vpd_5yr <- 0.111 * proxy$Speleothem_VPD_z
 proxy$demand <- proxy$tmax + proxy$vpd_jfmam + proxy$vpd_5yr
 proxy$hcsi_raw <- proxy$supply + proxy$demand
 proxy$hcsi_equal <- (-proxy$PCP_z + proxy$Temp_MXDproxy_z +
