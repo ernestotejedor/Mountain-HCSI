@@ -4,10 +4,10 @@ Code and processed data used to analyse the Hydroclimatic Stress Index (HCSI) re
 
 ## Reproduce the analysis
 
-The calculations were tested with R 4.3.3. Package versions are listed in `R-packages.txt`. The attribution model uses Python; its package versions are fixed in `requirements.txt`.
+The paired risk ratios are calculated in R (4.3.3, gbm 2.2.2). Run `Rscript scripts/06_paired_attribution.R` from the repository root to reproduce [the estimates and intervals](results/paired_attribution.csv). The separate Python comparison uses the versions in `requirements.txt`.
 
 ```r
-install.packages(c("ggplot2", "jsonlite", "zoo"))
+install.packages(c("ggplot2", "jsonlite", "zoo", "gbm"))
 ```
 
 ```bash
@@ -24,7 +24,7 @@ The four edited manuscript figures are stored as vector PDFs in `figures/final/`
 ## Repository contents
 
 - `data/input/proxy_components.csv`: standardized proxy components used to calculate the HCSI.
-- `data/input/hcsi.csv`: final HCSI reconstruction and 95% uncertainty interval.
+- `data/input/hcsi.csv`: archived Composite_A and its uncertainty interval, used by scripts 02 and 03. This series differs from the attribution target.
 - `data/input/instrumental_pyrenees.csv`: annual Pyrenean precipitation, temperature and vapour-pressure deficit.
 - `data/input/spei12.csv`: annual 12-month SPEI series used for the independent validation.
 - `data/input/climate_drivers.csv`: annual natural and external drivers used in the attribution models.
@@ -35,12 +35,13 @@ The four edited manuscript figures are stored as vector PDFs in `figures/final/`
 - `scripts/04_make_figures.R`: figures based on the calculated results.
 - `scripts/05_attribution_models.py`: linear and gradient-boosting models for the factual and resampled-forcing experiments.
 - `scripts/README_attribution.md`: inputs, model settings, counterfactual experiments and outputs for the attribution analysis.
-- `scripts/run_all.R`: runs the R analyses and the Python attribution script.
+- `scripts/06_paired_attribution.R`: buffered cross-validation, paired counterfactual, risk ratios and sensitivity to proxy weights and exclusions.
+- `scripts/run_all.R`: runs the R analyses and the Python model comparison.
 - `figures/final/`: edited vector PDFs of the four manuscript figures.
 
 ## HCSI definition
 
-The decomposition retains the weights used in the manuscript:
+Script 01 uses the following three-decimal approximation to the calibration weights for the component decomposition:
 
 ```text
 supply = -0.291 × Z(precipitation)
@@ -50,13 +51,13 @@ demand = 0.419 × Z(Tmax)
 HCSI raw = supply + demand
 ```
 
-The post-1980 analysis does not change these weights. Equal weights and weights estimated against pre-1980 SPEI are reported only as sensitivity tests.
+Script 06 calculates the Eq1 reconstruction from the unrounded ratios of squared calibration correlations. The reported risk ratio of 10.6 used a different, archived set of coefficients. Neither set is fitted to post-1980 event probabilities.
 
 ## Attribution analysis
 
-The attribution script was developed from `Script_ML_Python.py` by Ivan Alfaro. It uses 20-fold shuffled cross-validation to compare linear regression and gradient boosting. The counterfactual experiments replace post-1900 greenhouse-gas and aerosol values with samples from the pre-1901 values and refit the models.
+For 1980–2022, the estimated risk ratio for HCSI ≥ 1.5 SD is 10.6 (95% CI 7.3–13.4) for the archived target and 12.9 (7.7–17.6) for the calibration-weighted reconstruction. See [Attribution methods](scripts/README_attribution.md).
 
-This script produces the out-of-fold factual and counterfactual predictions used to evaluate the effects of greenhouse-gas and aerosol forcing.
+The Python script adapted from Ivan Alfaro’s `Script_ML_Python.py` compares linear regression and gradient boosting with shuffled years and refitted counterfactual models. Its predictions are not inputs to the paired risk ratios.
 
 ## Data provenance
 

@@ -1,6 +1,20 @@
 # Attribution analysis
 
-The attribution analysis is implemented in `05_attribution_models.py`, developed from `Script_ML_Python.py` by Ivan Alfaro.
+## Paired risk ratios in R
+
+Run `Rscript scripts/06_paired_attribution.R`. The script reads `proxy_components.csv` and `climate_drivers.csv` and writes `results/paired_attribution.csv`. The four components are tree-ring width, maximum latewood density, lake calcite thickness and cave oxygen isotopes, in that order.
+
+- Archived: coefficients −0.24, +0.38, +0.12 and +0.24 before standardization. The script checks the reconstructed series against Composite_z_clipped and uses that stored target for the fit.
+- Eq1: square the reported correlations (0.60, 0.72, 0.47, 0.37), normalize by their sum of squares and reverse the precipitation sign.
+- Equal, Raw_r2 and Detrended_r2 use equal magnitudes or squared correlations from the original or linearly detrended calibration pairs. Those correlations are stored in the script; raw calibration pairs are not distributed here. Exclusions retain the relative archived coefficients of the remaining proxies.
+
+The CSV reports signed coefficients normalized by their absolute sum. Each index has zero mean and unit sample standard deviation over 1602–2022. The model uses log(1 + volcanic forcing) scaled to [−1, 1] and replaces missing solar values with the pre-1900 median. Twenty folds hold out five-year blocks with a five-year buffer. Each fold uses one fitted gradient-boosting model for both predictions.
+
+During 1980–2022 the counterfactual replaces greenhouse-gas and aerosol forcing together using circular five-year blocks from 1602–1899. All other predictors retain their historical values. Each of 4,000 paired simulations adds the same resampled pre-1900 out-of-fold residuals to both predictions. RR divides the historical mean annual probability of HCSI ≥ 1.5 SD by the counterfactual probability over the same 43 years. The 95% intervals use 4,000 paired circular five-year block bootstrap samples of annual probabilities. They do not include uncertainty across weighting schemes. Without MXD, cross-validated R² is negative; that RR is diagnostic only.
+
+## Separate Python comparison
+
+The following sections describe `05_attribution_models.py`, developed from `Script_ML_Python.py` by Ivan Alfaro.
 
 ## Inputs
 

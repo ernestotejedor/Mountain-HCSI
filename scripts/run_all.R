@@ -8,7 +8,8 @@ for (script in c(
   "01_hcsi_decomposition.R",
   "02_extreme_events.R",
   "03_cmip6_baseline.R",
-  "04_make_figures.R"
+  "04_make_figures.R",
+  "06_paired_attribution.R"
 )) {
   message("Running ", script)
   status <- system2("Rscript", file.path(scripts, script))
